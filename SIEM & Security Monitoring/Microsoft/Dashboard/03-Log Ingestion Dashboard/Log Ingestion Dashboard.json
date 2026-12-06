@@ -1,0 +1,623 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": 9,
+      "name": "Time Range",
+      "content": {
+        "version": "KqlParameterItem/1.0",
+        "parameters": [
+          {
+            "id": "5af1df66-4ea8-4cf8-a51e-cc15da30c8b7",
+            "version": "KqlParameterItem/1.0",
+            "name": "TimeRange",
+            "label": "Time Range",
+            "type": 4,
+            "isRequired": true,
+            "isGlobal": true,
+            "multiSelect": false,
+            "isHiddenWhenLocked": false,
+            "typeSettings": {
+              "selectableValues": [
+                {
+                  "durationMs": 1800000
+                },
+                {
+                  "durationMs": 3600000
+                },
+                {
+                  "durationMs": 43200000
+                },
+                {
+                  "durationMs": 86400000
+                },
+                {
+                  "durationMs": 259200000
+                },
+                {
+                  "durationMs": 604800000
+                },
+                {
+                  "durationMs": 1209600000
+                },
+                {
+                  "durationMs": 2592000000
+                }
+              ],
+              "allowCustom": true
+            },
+            "value": {
+              "durationMs": 43200000
+            }
+          }
+        ],
+        "style": "filter",
+        "doNotRunWhenHidden": true
+      },
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 2
+      }
+    },
+    {
+      "type": 3,
+      "name": "Total Billable Ingestion",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "union *\n| where TimeGenerated {TimeRange}\n| where TimeGenerated <= now()\n| where _IsBillable =~ \"true\"\n| summarize TotalGB = round(sum(_BilledSize) / (1024.0 * 1024.0 * 1024.0), 3)",
+        "size": 0,
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourcegroups/uttara-bank-sentinel/providers/microsoft.operationalinsights/workspaces/uttara-bank-sentinel"
+        ],
+        "visualization": "stat",
+        "title": "Total Log Ingestion",
+        "timeContextFromParameter": "TimeRange",
+        "showRefreshButton": true,
+        "statSettings": {
+          "valueField": "TotalGB",
+          "valueAggregation": "None",
+          "tagText": "GB",
+          "tagTextPosition": "bottom",
+          "colorSettings": {
+            "mode": "background",
+            "type": "thresholds",
+            "thresholdsGrid": [
+              {
+                "operator": "Default",
+                "representation": "blue"
+              }
+            ]
+          },
+          "valueFontStyle": "superLarge"
+        }
+      },
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "x": 0,
+        "y": 2,
+        "w": 8,
+        "h": 6
+      }
+    },
+    {
+      "type": 3,
+      "name": "Top Table by Ingestion",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "union withsource=IngestionSourceTable *\n| where TimeGenerated {TimeRange}\n| where TimeGenerated <= now()\n| where _IsBillable =~ \"true\"\n| summarize IngestionBytes = sum(_BilledSize) by IngestionSourceTable\n| extend TableName = tostring(split(IngestionSourceTable, \".\")[-1])\n| summarize IngestionBytes = sum(IngestionBytes) by TableName\n| sort by IngestionBytes desc\n| serialize Rank = row_number()\n| extend TableName = iff(Rank <= 5, TableName, \"Others\")\n| summarize IngestionBytes = sum(IngestionBytes) by TableName\n| extend UsageGB = round(IngestionBytes / (1024.0 * 1024.0 * 1024.0), 3)\n| project TableName, UsageGB\n| order by UsageGB desc",
+        "size": 0,
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourcegroups/uttara-bank-sentinel/providers/microsoft.operationalinsights/workspaces/uttara-bank-sentinel"
+        ],
+        "visualization": "piechart",
+        "title": "Top Table by Ingestion (GB)",
+        "timeContextFromParameter": "TimeRange",
+        "showRefreshButton": true,
+        "statSettings": {
+          "valueField": "UsageGB",
+          "valueAggregation": "None",
+          "tagTextPosition": "bottom",
+          "colorSettings": {
+            "mode": "background",
+            "type": "thresholds",
+            "thresholdsGrid": [
+              {
+                "operator": "Default",
+                "representation": "purple"
+              }
+            ]
+          }
+        },
+        "chartSettings": {
+          "showLegend": false,
+          "showMetrics": true,
+          "legendSettings": {
+            "position": "bottom"
+          }
+        }
+      },
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "x": 0,
+        "y": 8,
+        "w": 8,
+        "h": 10
+      }
+    },
+    {
+      "type": 3,
+      "name": "Top Table by Ingestion",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "union withsource=IngestionSourceTable *\n| where TimeGenerated {TimeRange}\n| where TimeGenerated <= now()\n| where _IsBillable =~ \"true\"\n| summarize IngestionBytes = sum(_BilledSize) by IngestionSourceTable\n| extend TableName = tostring(split(IngestionSourceTable, \".\")[-1])\n| summarize IngestionBytes = sum(IngestionBytes) by TableName\n| sort by IngestionBytes desc\n| serialize Rank = row_number()\n| extend TableName = iff(Rank <= 5, TableName, \"Others\")\n| summarize IngestionBytes = sum(IngestionBytes) by TableName\n| extend TotalBytes = toscalar(\n    union *\n    | where TimeGenerated {TimeRange}\n    | where TimeGenerated <= now()\n    | where _IsBillable =~ \"true\"\n    | summarize sum(_BilledSize)\n)\n| extend\n    UsageGB = round(IngestionBytes / (1024.0 * 1024.0 * 1024.0), 3),\n    Percentage = round(100.0 * IngestionBytes / TotalBytes, 2)\n| project TableName, Percentage\n| order by Percentage desc",
+        "size": 0,
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourcegroups/uttara-bank-sentinel/providers/microsoft.operationalinsights/workspaces/uttara-bank-sentinel"
+        ],
+        "visualization": "piechart",
+        "title": "Top Table by Percentage (%)",
+        "timeContextFromParameter": "TimeRange",
+        "showRefreshButton": true,
+        "statSettings": {
+          "valueField": "UsageGB",
+          "valueAggregation": "None",
+          "tagTextPosition": "bottom",
+          "colorSettings": {
+            "mode": "background",
+            "type": "thresholds",
+            "thresholdsGrid": [
+              {
+                "operator": "Default",
+                "representation": "purple"
+              }
+            ]
+          }
+        },
+        "chartSettings": {
+          "showLegend": false,
+          "showMetrics": true,
+          "legendSettings": {
+            "position": "right"
+          }
+        }
+      },
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "x": 0,
+        "y": 18,
+        "w": 5,
+        "h": 11
+      }
+    },
+    {
+      "type": 3,
+      "name": "Today Ingestion",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let EndTime = now();\nlet StartTime = startofday(EndTime + 6h) - 6h;\nunion *\n| where TimeGenerated between (StartTime .. EndTime)\n| where _IsBillable =~ \"true\"\n| summarize TodayGB = round(sum(_BilledSize) / pow(1024.0, 3), 3)",
+        "size": 0,
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourcegroups/uttara-bank-sentinel/providers/microsoft.operationalinsights/workspaces/uttara-bank-sentinel"
+        ],
+        "visualization": "stat",
+        "title": "Today's Ingestion",
+        "showRefreshButton": true,
+        "statSettings": {
+          "valueField": "TodayGB",
+          "valueAggregation": "None",
+          "tagText": "GB",
+          "tagTextPosition": "bottom",
+          "colorSettings": {
+            "mode": "background",
+            "type": "thresholds",
+            "thresholdsGrid": [
+              {
+                "operator": "Default",
+                "representation": "turquoise"
+              }
+            ]
+          },
+          "valueFontStyle": "superLarge"
+        }
+      },
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "x": 8,
+        "y": 2,
+        "w": 8,
+        "h": 6
+      }
+    },
+    {
+      "type": 3,
+      "name": "Today vs Yesterday Percentage",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "//Today vs Yesterday Percentage\nlet EndTime = now();\nlet TodayStart = startofday(EndTime + 6h) - 6h;\nlet YesterdayStart = TodayStart - 1d;\nunion *\n| where TimeGenerated >= YesterdayStart\n| where TimeGenerated <= EndTime\n| where _IsBillable =~ \"true\"\n| summarize\n    TodayGB = sumif(_BilledSize, TimeGenerated >= TodayStart),\n    YesterdayGB = sumif(_BilledSize, TimeGenerated >= YesterdayStart and TimeGenerated < TodayStart)\n| extend PercentageChange = iff(\n    YesterdayGB > 0,\n    round((TodayGB - YesterdayGB) * 100.0 / YesterdayGB, 2),\n    real(null)\n)\n| project PercentageChange",
+        "size": 0,
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourcegroups/uttara-bank-sentinel/providers/microsoft.operationalinsights/workspaces/uttara-bank-sentinel"
+        ],
+        "visualization": "stat",
+        "title": "Today vs Yesterday Percentage",
+        "showRefreshButton": true,
+        "statSettings": {
+          "valueField": "PercentageChange",
+          "valueAggregation": "None",
+          "tagText": "%",
+          "tagTextPosition": "bottom",
+          "colorSettings": {
+            "mode": "background",
+            "type": "thresholds",
+            "thresholdsGrid": [
+              {
+                "operator": "Default",
+                "representation": "orange"
+              }
+            ]
+          },
+          "valueFontStyle": "superLarge"
+        }
+      },
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "x": 16,
+        "y": 2,
+        "w": 8,
+        "h": 6
+      }
+    },
+    {
+      "type": 3,
+      "name": "Live Trend by Top Tables",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "// Today's Ingestion Trend by Top 5 Tables\nlet EndTime = now();\nlet StartTime = startofday(EndTime + 6h) - 6h;\nlet IngestionData = materialize(\n    union withsource=IngestionSourceTable *\n    | where TimeGenerated between (StartTime .. EndTime)\n    | where _IsBillable =~ \"true\"\n    | extend DataType = tostring(split(IngestionSourceTable, \".\")[-1])\n    | project TimeGenerated, DataType, _BilledSize\n);\nlet TopTables =\n    IngestionData\n    | summarize TotalBytes = sum(_BilledSize) by DataType\n    | top 5 by TotalBytes desc\n    | project DataType;\nIngestionData\n| where DataType in (TopTables)\n| summarize IngestedGB = round(sum(_BilledSize) / pow(1024.0, 3), 3)\n    by TimeGenerated = bin(TimeGenerated, 15m), DataType\n| order by TimeGenerated asc",
+        "size": 0,
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourcegroups/uttara-bank-sentinel/providers/microsoft.operationalinsights/workspaces/uttara-bank-sentinel"
+        ],
+        "visualization": "areachart",
+        "title": "Live Trend by Top Tables (24 Hr)",
+        "showRefreshButton": true,
+        "chartSettings": {
+          "xAxis": "TimeGenerated",
+          "yAxis": [
+            "IngestedGB"
+          ],
+          "group": "DataType",
+          "showLegend": false,
+          "showMetrics": true,
+          "xSettings": {
+            "label": "Time Generated"
+          },
+          "ySettings": {
+            "label": "Ingested Data (GB)"
+          }
+        }
+      },
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "x": 5,
+        "y": 18,
+        "w": 19,
+        "h": 11
+      }
+    },
+    {
+      "type": 3,
+      "name": "Today vs Yesterday by Table",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "// Today vs Yesterday Billable Ingestion by Table\nlet EndTime = now();\nlet TodayStart = startofday(EndTime + 6h) - 6h;\nlet YesterdayStart = TodayStart - 1d;\nunion withsource=IngestionSourceTable *\n| where TimeGenerated >= YesterdayStart\n| where TimeGenerated <= EndTime\n| where _IsBillable =~ \"true\"\n| extend TableName = tostring(split(IngestionSourceTable, \".\")[-1])\n| summarize\n    TodayBytes = sumif(_BilledSize, TimeGenerated >= TodayStart),\n    YesterdayBytes = sumif(_BilledSize, TimeGenerated >= YesterdayStart and TimeGenerated < TodayStart)\n    by TableName\n| extend\n    TodayGB = round(TodayBytes / pow(1024.0, 3), 3),\n    YesterdayGB = round(YesterdayBytes / pow(1024.0, 3), 3),\n    DifferenceGB = round((TodayBytes - YesterdayBytes) / pow(1024.0, 3), 3)\n| extend ChangeTimes = iff(\n    YesterdayBytes > 0,\n    strcat(tostring(round(todouble(TodayBytes) / YesterdayBytes, 2)), \"x\"),\n    \"N/A\"\n)\n| extend PercentageChange = iff(\n    YesterdayBytes > 0,\n    round((TodayBytes - YesterdayBytes) * 100.0 / YesterdayBytes, 2),\n    real(null)\n)\n| extend Change = case(\n    TodayBytes > YesterdayBytes, \"Increased\",\n    TodayBytes < YesterdayBytes, \"Decreased\",\n    \"No Change\"\n)\n| project\n    TableName,\n    YesterdayGB,\n    TodayGB,\n    DifferenceGB,\n    PercentageChange,\n    //ChangeTimes,\n    Change\n| order by abs(DifferenceGB) desc",
+        "size": 0,
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourcegroups/uttara-bank-sentinel/providers/microsoft.operationalinsights/workspaces/uttara-bank-sentinel"
+        ],
+        "visualization": "table",
+        "title": "Today vs Yesterday by Table",
+        "showRefreshButton": true,
+        "gridSettings": {
+          "filter": true,
+          "formatters": [
+            {
+              "columnMatch": "TableName",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "colors",
+                "thresholdsGrid": [
+                  {
+                    "operator": "Default",
+                    "representation": "blue"
+                  }
+                ],
+                "showAsTag": true
+              }
+            },
+            {
+              "columnMatch": "YesterdayGB",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "colors",
+                "thresholdsGrid": [
+                  {
+                    "operator": "==",
+                    "sourceColumn": "Change",
+                    "thresholdValue": "Increased",
+                    "representation": "redDark"
+                  },
+                  {
+                    "operator": "==",
+                    "sourceColumn": "Change",
+                    "thresholdValue": "Decreased",
+                    "representation": "yellow"
+                  },
+                  {
+                    "operator": "Default",
+                    "representation": "greenDarkDark"
+                  }
+                ],
+                "showAsTag": false
+              }
+            },
+            {
+              "columnMatch": "TodayGB",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "colors",
+                "thresholdsGrid": [
+                  {
+                    "operator": "==",
+                    "sourceColumn": "Change",
+                    "thresholdValue": "Increased",
+                    "representation": "redDark"
+                  },
+                  {
+                    "operator": "==",
+                    "sourceColumn": "Change",
+                    "thresholdValue": "Decreased",
+                    "representation": "yellow"
+                  },
+                  {
+                    "operator": "Default",
+                    "representation": "greenDarkDark",
+                    "sourceColumn": "Change"
+                  }
+                ]
+              }
+            },
+            {
+              "columnMatch": "Change",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "colors",
+                "thresholdsGrid": [
+                  {
+                    "operator": "==",
+                    "sourceColumn": "Change",
+                    "thresholdValue": "Increased",
+                    "representation": "redBright"
+                  },
+                  {
+                    "operator": "==",
+                    "sourceColumn": "Change",
+                    "thresholdValue": "Decreased",
+                    "representation": "orange"
+                  },
+                  {
+                    "operator": "Default",
+                    "representation": "greenDarkDark"
+                  }
+                ],
+                "showAsTag": true
+              }
+            },
+            {
+              "columnMatch": "DifferenceGB",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "colors",
+                "thresholdsGrid": [
+                  {
+                    "operator": "==",
+                    "sourceColumn": "Change",
+                    "thresholdValue": "Increased",
+                    "representation": "brown"
+                  },
+                  {
+                    "operator": "==",
+                    "sourceColumn": "Change",
+                    "thresholdValue": "Decreased",
+                    "representation": "yellow"
+                  },
+                  {
+                    "operator": "Default",
+                    "representation": "greenDarkDark"
+                  }
+                ],
+                "showAsTag": true
+              }
+            }
+          ]
+        },
+        "showExportToExcel": true,
+        "exportToExcelOptions": "all"
+      },
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "x": 13,
+        "y": 8,
+        "w": 11,
+        "h": 10
+      }
+    },
+    {
+      "type": 3,
+      "name": "30-Day Ingestion Trend",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "// 30-Day Log Ingestion Trend\nlet EndTime = now();\nlet StartTime = EndTime - 30d;\nunion *\n| where TimeGenerated between (StartTime .. EndTime)\n| where _IsBillable =~ \"true\"\n| extend DayBD = startofday(TimeGenerated + 6h)\n| summarize DailyUsageGB = round(sum(_BilledSize) / pow(1024.0, 3), 3) by TimeGenerated = DayBD\n| order by TimeGenerated asc",
+        "size": 0,
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourcegroups/uttara-bank-sentinel/providers/microsoft.operationalinsights/workspaces/uttara-bank-sentinel"
+        ],
+        "visualization": "areachart",
+        "title": "30-Day Ingestion Trend",
+        "showRefreshButton": true,
+        "chartSettings": {
+          "xAxis": "TimeGenerated",
+          "yAxis": [
+            "DailyUsageGB"
+          ],
+          "showLegend": false,
+          "showMetrics": true,
+          "xSettings": {
+            "label": "Log Ingestion "
+          },
+          "ySettings": {
+            "label": "Log Count in  GB"
+          },
+          "seriesLabelSettings": []
+        },
+        "color": "blueOrange"
+      },
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "x": 12,
+        "y": 29,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": 3,
+      "name": "30-Day Trend by Top Tables",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "// 30-Day Ingestion Trend by Top 10 Tables\nlet EndTime = now();\nlet StartTime = EndTime - 30d;\nlet IngestionData = materialize(\n    union withsource=IngestionSourceTable *\n    | where TimeGenerated between (StartTime .. EndTime)\n    | where _IsBillable =~ \"true\"\n    | extend DataType = tostring(split(IngestionSourceTable, \".\")[-1])\n    | project TimeGenerated, DataType, _BilledSize\n);\nlet TopTables =\n    IngestionData\n    | summarize TotalBytes = sum(_BilledSize) by DataType\n    | top 10 by TotalBytes desc\n    | project DataType;\nIngestionData\n| where DataType in (TopTables)\n| extend DayBD = startofday(TimeGenerated + 6h)\n| summarize DailyUsageGB = round(sum(_BilledSize) / pow(1024.0, 3), 3)\n    by TimeGenerated = DayBD, DataType\n| order by TimeGenerated asc",
+        "size": 0,
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourcegroups/uttara-bank-sentinel/providers/microsoft.operationalinsights/workspaces/uttara-bank-sentinel"
+        ],
+        "visualization": "areachart",
+        "title": "30-Day Trend by Top Tables",
+        "showRefreshButton": true,
+        "chartSettings": {
+          "xAxis": "TimeGenerated",
+          "yAxis": [
+            "DailyUsageGB"
+          ],
+          "group": "DataType",
+          "showLegend": false,
+          "createOtherGroup": 8
+        }
+      },
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "x": 0,
+        "y": 29,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": 3,
+      "name": "logs query - 10",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Log Ingestion (GB) by Solution",
+        "query": "let Categories = datatable(Type:string, Category:string)\n[\n\"AuditLogs\", \"Azure AD\",\n\"SigninLogs\", \"Azure AD\",\n\"AADNonInteractiveUserSignInLogs\", \"Azure AD\",\n\"AADServicePrincipalSignInLogs\", \"Azure AD\",\n\"AADManagedIdentitySignInLogs\", \"Azure AD\",\n\"AADProvisioningLogs\", \"Azure AD\",\n\"BehaviorAnalytics\", \"UEBA\",\n\"UserPeerAnalytics\", \"UEBA\",\n\"UserAccessAnalytics\", \"UEBA\",\n\"IdentityInfo\", \"UEBA\",\n\"DeviceLogonEvents\", \"MDE\",\n\"DeviceEvents\", \"MDE\",\n\"DeviceNetworkInfo\", \"MDE\",\n\"DeviceImageLoadEvents\", \"MDE\",\n\"DeviceFileEvents\", \"MDE\",\n\"DeviceInfo\", \"MDE\",\n\"DeviceProcessEvents\", \"MDE\",\n\"DeviceNetworkEvents\", \"MDE\",\n\"DeviceRegistryEvents\", \"MDE\",\n\"DeviceFileCertificateInfo\", \"MDE\",\n\"EmailAttachmentInfo\", \"MDO\",\n\"EmailEvents\", \"MDO\",\n\"EmailPostDeliveryEvents\", \"MDO\",\n\"EmailUrlInfo\", \"MDO\",\n\"IdentityLogonEvents\", \"MDI\",\n\"IdentityQueryEvents\", \"MDI\",\n\"IdentityDirectoryEvents\", \"MDI\",\n\"CloudAppEvents\", \"Defender for Cloud Apps\",\n\"AlertEvidence\", \"Defender Alert Evidence\",\n\"InsightsMetrics\", \"Azure Monitor for VMs\",\n\"VMBoundPort\", \"Azure Monitor for VMs\",\n\"VMComputer\", \"Azure Monitor for VMs\",\n\"VMConnection\", \"Azure Monitor for VMs\",\n\"VMProcess\", \"Azure Monitor for VMs\",\n\"SecurityEvent\", \"Windows Security Events\",\n\"Syslog\", \"Syslog/CEF\",\n\"CommonSecurityLog\", \"Syslog/CEF\",\n\"ThreatIntelligenceIndicator\", \"Threat Intelligence\",\n\"DnsEvents\", \"DNS Logs\",\n\"DnsInventory\", \"DNS Logs\",\n\"AWSCloudTrail\", \"AWS CloudTrail\",\n\"ConfigurationChange\", \"Change Tracking\",\n\"ConfigurationData\", \"Change Tracking\",\n\"AzureDiagnostics\", \"Azure Resources\",\n\"LAQueryLogs\", \"Management\",\n\"SentinelHealth\", \"Management\",\n\"Perf\", \"Performance\",\n\"AzureMetrics\", \"Azure Metrics\",\n\"SecurityNestedRecommendation\", \"Defender for Cloud\",\n\"SecurityRecommendation\", \"Defender for Cloud\",\n\"SecurityRegulatoryCompliance\", \"Defender for Cloud\",\n\"SecureScoreControls\", \"Defender for Cloud\",\n\"SecurityBaseline\", \"Defender for Cloud\",\n\"SecureScores\", \"Defender for Cloud\",\n\"Update\", \"Update Management\",\n\"UpdateSummary\", \"Update Management\"\n];\nunion withsource=IngestionSourceTable *\n| where TimeGenerated {TimeRange}\n| where TimeGenerated <= now()\n| where _IsBillable =~ \"true\"\n| extend Type = tostring(split(IngestionSourceTable, \".\")[-1])\n| summarize IngestionBytes = sum(_BilledSize) by Type\n| join kind=leftouter Categories on Type\n| extend Category = iff(isempty(Category), \"Other\", Category)\n| summarize IngestionBytes = sum(IngestionBytes) by Category\n| extend SizeGB = round(IngestionBytes / (1024.0 * 1024.0 * 1024.0), 3)\n| project Solution = Category, SizeGB\n| order by SizeGB desc",
+        "size": 0,
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourcegroups/uttara-bank-sentinel/providers/microsoft.operationalinsights/workspaces/uttara-bank-sentinel"
+        ],
+        "timeContextFromParameter": "TimeRange",
+        "visualization": "table",
+        "showRefreshButton": true,
+        "gridSettings": {
+          "filter": true,
+          "formatters": [
+            {
+              "columnMatch": "Solution",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "colors",
+                "thresholdsGrid": [
+                  {
+                    "operator": "Default",
+                    "representation": "magenta",
+                    "sourceColumn": "Solution"
+                  }
+                ],
+                "showAsTag": true
+              }
+            },
+            {
+              "columnMatch": "SizeGB",
+              "formatter": 22,
+              "formatOptions": {
+                "compositeBarSettings": {
+                  "columnSettings": [
+                    {
+                      "color": "greenRed",
+                      "backgroundPattern": "stripes-left",
+                      "columnName": "SizeGB"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "w": 5,
+        "h": 10,
+        "x": 8,
+        "y": 8
+      }
+    }
+  ],
+  "layout": {
+    "type": "grid"
+  },
+  "fallbackResourceIds": [
+    "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourcegroups/uttara-bank-sentinel/providers/microsoft.operationalinsights/workspaces/uttara-bank-sentinel"
+  ],
+  "$schema": "https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json"
+}

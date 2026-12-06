@@ -1,0 +1,1130 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": 9,
+      "content": {
+        "version": "KqlParameterItem/1.0",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourcegroups/uttara-bank-sentinel/providers/microsoft.operationalinsights/workspaces/uttara-bank-sentinel"
+        ],
+        "parameters": [
+          {
+            "id": "7c7f1dab-8118-46a8-a04d-aa589cd65029",
+            "version": "KqlParameterItem/1.0",
+            "name": "TimeRange",
+            "label": "Time Range",
+            "type": 4,
+            "isRequired": true,
+            "isGlobal": true,
+            "multiSelect": false,
+            "isHiddenWhenLocked": false,
+            "typeSettings": {
+              "selectableValues": [
+                {
+                  "durationMs": 300000
+                },
+                {
+                  "durationMs": 900000
+                },
+                {
+                  "durationMs": 1800000
+                },
+                {
+                  "durationMs": 3600000
+                },
+                {
+                  "durationMs": 14400000
+                },
+                {
+                  "durationMs": 43200000
+                },
+                {
+                  "durationMs": 86400000
+                },
+                {
+                  "durationMs": 172800000
+                },
+                {
+                  "durationMs": 259200000
+                },
+                {
+                  "durationMs": 604800000
+                },
+                {
+                  "durationMs": 1209600000
+                },
+                {
+                  "durationMs": 2419200000
+                },
+                {
+                  "durationMs": 2592000000
+                },
+                {
+                  "durationMs": 5184000000
+                },
+                {
+                  "durationMs": 7776000000
+                }
+              ],
+              "allowCustom": true
+            },
+            "key": "7c7f1dab-8118-46a8-a04d-aa589cd65029",
+            "value": {
+              "durationMs": 2592000000
+            }
+          },
+          {
+            "id": "c39443fc-03f0-4f91-84e7-754d5b31374a",
+            "version": "KqlParameterItem/1.0",
+            "name": "Device",
+            "type": 2,
+            "isRequired": true,
+            "isGlobal": true,
+            "multiSelect": true,
+            "quote": "'",
+            "delimiter": ",",
+            "query": "DeviceInfo\n| where DeviceManualTags has \"swift\"\n| summarize arg_max(TimeGenerated, *) by DeviceId\n| project DeviceName",
+            "crossComponentResources": [
+              "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourceGroups/uttara-bank-sentinel/providers/Microsoft.OperationalInsights/workspaces/Uttara-Bank-Sentinel"
+            ],
+            "isHiddenWhenLocked": false,
+            "typeSettings": {
+              "additionalResourceOptions": [
+                "value::all"
+              ],
+              "selectAllValue": "",
+              "showDefault": false
+            },
+            "timeContext": {
+              "durationMs": 0
+            },
+            "timeContextFromParameter": "TimeRange",
+            "defaultValue": "value::all",
+            "queryType": 0,
+            "resourceType": "microsoft.operationalinsights/workspaces",
+            "key": "c39443fc-03f0-4f91-84e7-754d5b31374a",
+            "value": [
+              "value::all"
+            ]
+          }
+        ],
+        "style": "pills"
+      },
+      "name": "ff5105d3-90b1-45dc-9b38-34e1796a310b",
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 2
+      }
+    },
+    {
+      "type": 1,
+      "content": {
+        "json": "## Executive View",
+        "style": "info"
+      },
+      "name": "9ee5169e-5146-4f2b-85cc-94e189629228",
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "x": 0,
+        "y": 2,
+        "w": 24,
+        "h": 2
+      }
+    },
+    {
+      "type": 1,
+      "content": {
+        "json": "## 🛡️ Technical / Investigation View\n",
+        "style": "info"
+      },
+      "name": "72d6e679-9565-4bc3-a66e-5df7a70d97a6",
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "x": 0,
+        "y": 65,
+        "w": 24,
+        "h": 2
+      }
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let TaggedDevices = DeviceInfo\n| where DeviceManualTags has \"swift\"\n| summarize arg_max(TimeGenerated, *) by DeviceId\n| project DeviceId, TaggedDeviceName=DeviceName;\nlet SelectedDeviceIds = TaggedDevices\n| where TaggedDeviceName in ({Device})\n| project DeviceId;\nlet SelectedDeviceIPs = DeviceNetworkEvents\n| where TimeGenerated {TimeRange:query}\n| where DeviceId in (SelectedDeviceIds)\n| where isnotempty(LocalIP)\n| summarize arg_max(TimeGenerated, LocalIP, DeviceName) by DeviceId\n| project LocalIP, EndpointDeviceName=DeviceName;\nlet Base = CommonSecurityLog\n| where TimeGenerated {TimeRange:query}\n| where DeviceVendor contains \"Palo Alto\"\n| join kind=inner SelectedDeviceIPs on $left.SourceIP == $right.LocalIP\n| extend FirewallName=coalesce(DeviceName, Computer),\n         LogType=toupper(coalesce(DeviceEventCategory, Activity)),\n         Action=tolower(DeviceAction),\n         URL=tostring(RequestURL),\n         Rule=tostring(DeviceCustomString1),\n         Category=tostring(DeviceCustomString2),\n         Count=toint(coalesce(EventCount, 1));\nBase\n| extend DhakaTime=TimeGenerated + 6h\n| project\n    TimeGeneratedLocal=format_datetime(DhakaTime, \"dd-MM-yyyy hh:mm:ss tt\"),\n    Device=EndpointDeviceName,\n    Policy_Rule=Rule,\n    SourceIP,\n    DestinationIP,\n    SourcePort,\n    DestinationPort,\n    Protocol,\n    Activity,\n    Reason\n| order by TimeGeneratedLocal desc",
+        "size": 1,
+        "title": "Live Event Details",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourceGroups/uttara-bank-sentinel/providers/Microsoft.OperationalInsights/workspaces/uttara-bank-sentinel"
+        ],
+        "visualization": "table",
+        "gridSettings": {
+          "rowLimit": 250,
+          "filter": true,
+          "sortBy": [
+            {
+              "itemKey": "TimeGenerated",
+              "sortOrder": 1
+            }
+          ],
+          "formatters": [
+            {
+              "columnMatch": "TimeGeneratedLocal",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "colors",
+                "thresholdsGrid": [
+                  {
+                    "operator": "Default",
+                    "representation": "amethyst",
+                    "sourceColumn": "TimeGeneratedLocal"
+                  }
+                ],
+                "aggregation": "Max",
+                "showAsTag": false,
+                "customColumnWidthSetting": "150px"
+              }
+            },
+            {
+              "columnMatch": "Device",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "colors",
+                "thresholdsGrid": [
+                  {
+                    "operator": "Default",
+                    "representation": "lightBlue",
+                    "sourceColumn": "Device"
+                  }
+                ],
+                "customColumnWidthSetting": "210px"
+              }
+            },
+            {
+              "columnMatch": "Policy_Rule",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "colors",
+                "thresholdsGrid": [
+                  {
+                    "operator": "Default",
+                    "representation": "redDark",
+                    "sourceColumn": "Policy_Rule"
+                  }
+                ]
+              }
+            },
+            {
+              "columnMatch": "SourceIP",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "colors",
+                "thresholdsGrid": [
+                  {
+                    "operator": "Default",
+                    "representation": "turquoise",
+                    "sourceColumn": "SourceIP"
+                  }
+                ],
+                "showAsTag": true,
+                "customColumnWidthSetting": "90px"
+              }
+            },
+            {
+              "columnMatch": "SourcePort",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "colors",
+                "thresholdsGrid": [
+                  {
+                    "operator": "Default",
+                    "representation": "turquoise",
+                    "sourceColumn": "DestinationIP"
+                  }
+                ],
+                "showAsTag": true,
+                "customColumnWidthSetting": "80px"
+              }
+            },
+            {
+              "columnMatch": "DestinationIP",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "colors",
+                "thresholdsGrid": [
+                  {
+                    "operator": "Default",
+                    "representation": "brown",
+                    "sourceColumn": "DestinationPort"
+                  }
+                ],
+                "showAsTag": true,
+                "customColumnWidthSetting": "90px"
+              }
+            },
+            {
+              "columnMatch": "DestinationPort",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "colors",
+                "thresholdsGrid": [
+                  {
+                    "operator": "Default",
+                    "representation": "brown",
+                    "sourceColumn": "DestinationPort"
+                  }
+                ],
+                "showAsTag": true,
+                "customColumnWidthSetting": "100px"
+              }
+            },
+            {
+              "columnMatch": "Protocol",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "colors",
+                "thresholdsGrid": [
+                  {
+                    "operator": "==",
+                    "sourceColumn": "Protocol",
+                    "thresholdValue": "udp",
+                    "representation": "yellowDark",
+                    "tooltipFormat": {
+                      "tooltip": ""
+                    }
+                  },
+                  {
+                    "operator": "==",
+                    "sourceColumn": "Protocol",
+                    "thresholdValue": "tcp",
+                    "representation": "greenDarkDark"
+                  },
+                  {
+                    "operator": "Default",
+                    "representation": "lightBlue",
+                    "sourceColumn": "Protocol"
+                  }
+                ],
+                "showAsTag": true,
+                "customColumnWidthSetting": "80px"
+              }
+            },
+            {
+              "columnMatch": "Activity",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "colors",
+                "thresholdsGrid": [
+                  {
+                    "operator": "==",
+                    "sourceColumn": "Activity",
+                    "thresholdValue": "TRAFFIC",
+                    "representation": "amethyst"
+                  },
+                  {
+                    "operator": "==",
+                    "sourceColumn": "Activity",
+                    "thresholdValue": "THREAT",
+                    "representation": "red"
+                  },
+                  {
+                    "operator": "==",
+                    "sourceColumn": "Activity",
+                    "thresholdValue": "URL",
+                    "representation": "yellowDark"
+                  },
+                  {
+                    "operator": "Default",
+                    "representation": "lightBlue",
+                    "sourceColumn": "Activity"
+                  }
+                ],
+                "showAsTag": true,
+                "customColumnWidthSetting": "90px"
+              }
+            },
+            {
+              "columnMatch": "Reason",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "colors",
+                "thresholdsGrid": [
+                  {
+                    "operator": "Default",
+                    "representation": "blueDarkDark",
+                    "sourceColumn": "Reason"
+                  }
+                ],
+                "showAsTag": false
+              }
+            }
+          ]
+        },
+        "showExportToExcel": true,
+        "showRefreshButton": true,
+        "timeContext": {
+          "durationMs": 86400000
+        },
+        "titleOptions": {
+          "icon": "dot-green"
+        }
+      },
+      "name": "46dfdd8a-d9c6-4c00-ab7a-276ea9912e5a",
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "x": 0,
+        "y": 67,
+        "w": 24,
+        "h": 12
+      }
+    },
+    {
+      "type": 3,
+      "name": "logs query - 14",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Total Events",
+        "query": "// TOTAL EVENTS - SWIFT DEVICES\nlet TaggedDevices = DeviceInfo\n| summarize arg_max(TimeGenerated, *) by DeviceId\n| where DeviceManualTags has \"swift\"\n| where DeviceName in ({Device})\n| project DeviceId;\nlet LatestNetworkInfo = DeviceNetworkInfo\n| where TimeGenerated {TimeRange:query}\n| where DeviceId in (TaggedDevices)\n| summarize arg_max(TimeGenerated, *) by DeviceId;\nlet SelectedDeviceIPs = LatestNetworkInfo\n| mv-expand IP=IPAddresses\n| extend LocalIP=tostring(IP.IPAddress)\n| where isnotempty(LocalIP)\n| where LocalIP !startswith \"127.\"\n| where LocalIP !startswith \"169.254.\"\n| where LocalIP !contains \":\"\n| distinct LocalIP;\nCommonSecurityLog\n| where TimeGenerated {TimeRange:query}\n| where DeviceVendor contains \"Palo Alto\"\n| where SourceIP in (SelectedDeviceIPs)\n| extend Count=toint(coalesce(EventCount, 1))\n| summarize TotalEvents=sum(Count)\n| project Metric=\"TOTAL EVENTS\", Value=TotalEvents",
+        "size": 0,
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourceGroups/uttara-bank-sentinel/providers/Microsoft.OperationalInsights/workspaces/Uttara-Bank-Sentinel"
+        ],
+        "timeContextFromParameter": "TimeRange",
+        "visualization": "stat",
+        "tileSettings": {
+          "leftContent": {
+            "columnMatch": "Value",
+            "formatter": 18,
+            "formatOptions": {
+              "thresholdsOptions": "colors"
+            }
+          },
+          "showBorder": false
+        },
+        "statSettings": {
+          "valueFontStyle": "xxLarge",
+          "tagTextPosition": "bottom",
+          "valueField": "Value",
+          "colorSettings": {
+            "mode": "background",
+            "type": "static",
+            "staticColor": "lightBlue"
+          },
+          "valueAggregation": "Sum"
+        }
+      },
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "w": 6,
+        "h": 6,
+        "x": 0,
+        "y": 4
+      }
+    },
+    {
+      "type": 3,
+      "name": "logs query - 15",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Blocked Events",
+        "query": "// BLOCKED EVENTS - SWIFT DEVICES\nlet TaggedDevices = DeviceInfo\n| summarize arg_max(TimeGenerated, *) by DeviceId\n| where DeviceManualTags has \"swift\"\n| where DeviceName in ({Device})\n| project DeviceId;\nlet LatestNetworkInfo = DeviceNetworkInfo\n| where TimeGenerated {TimeRange:query}\n| where DeviceId in (TaggedDevices)\n| summarize arg_max(TimeGenerated, *) by DeviceId;\nlet SelectedDeviceIPs = LatestNetworkInfo\n| mv-expand IP=IPAddresses\n| extend LocalIP=tostring(IP.IPAddress)\n| where isnotempty(LocalIP)\n| where LocalIP !startswith \"127.\"\n| where LocalIP !startswith \"169.254.\"\n| where LocalIP !contains \":\"\n| distinct LocalIP;\nCommonSecurityLog\n| where TimeGenerated {TimeRange:query}\n| where DeviceVendor contains \"Palo Alto\"\n| where SourceIP in (SelectedDeviceIPs)\n| extend Action=tolower(DeviceAction), Count=toint(coalesce(EventCount, 1))\n| where Action in (\"deny\", \"drop\", \"block-url\", \"reset-both\", \"reset-client\", \"reset-server\")\n| summarize BlockedEvents=sum(Count)\n| project Metric=\"Blocked Events\", Value=BlockedEvents",
+        "size": 0,
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourceGroups/uttara-bank-sentinel/providers/Microsoft.OperationalInsights/workspaces/Uttara-Bank-Sentinel"
+        ],
+        "timeContextFromParameter": "TimeRange",
+        "visualization": "stat",
+        "tileSettings": {
+          "leftContent": {
+            "columnMatch": "Value",
+            "formatter": 1
+          }
+        },
+        "statSettings": {
+          "valueField": "Value",
+          "tagTextPosition": "bottom",
+          "valueAggregation": "Sum",
+          "colorSettings": {
+            "mode": "background",
+            "type": "static",
+            "staticColor": "redBright"
+          },
+          "valueFontStyle": "xxLarge"
+        }
+      },
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "w": 6,
+        "h": 6,
+        "x": 18,
+        "y": 4
+      }
+    },
+    {
+      "type": 3,
+      "name": "logs query - 16",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Threat Events",
+        "query": "// THREAT EVENTS - SWIFT DEVICES\nlet TaggedDevices = DeviceInfo\n| summarize arg_max(TimeGenerated, *) by DeviceId\n| where DeviceManualTags has \"swift\"\n| where DeviceName in ({Device})\n| project DeviceId;\nlet LatestNetworkInfo = DeviceNetworkInfo\n| where TimeGenerated {TimeRange:query}\n| where DeviceId in (TaggedDevices)\n| summarize arg_max(TimeGenerated, *) by DeviceId;\nlet SelectedDeviceIPs = LatestNetworkInfo\n| mv-expand IP=IPAddresses\n| extend LocalIP=tostring(IP.IPAddress)\n| where isnotempty(LocalIP)\n| where LocalIP !startswith \"127.\"\n| where LocalIP !startswith \"169.254.\"\n| where LocalIP !contains \":\"\n| distinct LocalIP;\nCommonSecurityLog\n| where TimeGenerated {TimeRange:query}\n| where DeviceVendor contains \"Palo Alto\"\n| where SourceIP in (SelectedDeviceIPs)\n| where toupper(Activity) == \"THREAT\"\n| extend Count=toint(coalesce(EventCount, 1))\n| summarize ThreatEvents=sum(Count)\n| project Metric=\"THREAT EVENTS\", Value=ThreatEvents",
+        "size": 0,
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourceGroups/uttara-bank-sentinel/providers/Microsoft.OperationalInsights/workspaces/Uttara-Bank-Sentinel"
+        ],
+        "timeContextFromParameter": "TimeRange",
+        "visualization": "stat",
+        "tileSettings": {
+          "leftContent": {
+            "columnMatch": "Value",
+            "formatter": 1
+          }
+        },
+        "statSettings": {
+          "valueField": "Value",
+          "tagTextPosition": "bottom",
+          "colorSettings": {
+            "mode": "background",
+            "type": "static",
+            "staticColor": "brown"
+          },
+          "valueAggregation": "Sum",
+          "valueFontStyle": "xxLarge"
+        }
+      },
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "w": 6,
+        "h": 6,
+        "x": 6,
+        "y": 4
+      }
+    },
+    {
+      "type": 3,
+      "name": "logs query - 17",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Log Severity Distribution",
+        "query": "// LOG SEVERITY DISTRIBUTION - SWIFT DEVICES\nlet TaggedDevices = DeviceInfo\n| summarize arg_max(TimeGenerated, *) by DeviceId\n| where DeviceManualTags has \"swift\"\n| where DeviceName in ({Device})\n| project DeviceId;\nlet LatestNetworkInfo = DeviceNetworkInfo\n| where TimeGenerated {TimeRange:query}\n| where DeviceId in (TaggedDevices)\n| summarize arg_max(TimeGenerated, *) by DeviceId;\nlet SelectedDeviceIPs = LatestNetworkInfo\n| mv-expand IP=IPAddresses\n| extend LocalIP=tostring(IP.IPAddress)\n| where isnotempty(LocalIP)\n| where LocalIP !startswith \"127.\"\n| where LocalIP !startswith \"169.254.\"\n| where LocalIP !contains \":\"\n| distinct LocalIP;\nCommonSecurityLog\n| where TimeGenerated {TimeRange:query}\n| where DeviceVendor contains \"Palo Alto\"\n| where SourceIP in (SelectedDeviceIPs)\n| extend Count=toint(coalesce(EventCount, 1))\n| summarize Events=sum(Count) by LogSeverity\n| order by LogSeverity desc",
+        "size": 0,
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourceGroups/uttara-bank-sentinel/providers/Microsoft.OperationalInsights/workspaces/Uttara-Bank-Sentinel"
+        ],
+        "timeContextFromParameter": "TimeRange",
+        "visualization": "barchart",
+        "tileSettings": {
+          "leftContent": {
+            "columnMatch": "Value",
+            "formatter": 1
+          }
+        },
+        "statSettings": {
+          "valueField": "Value",
+          "tagTextPosition": "bottom",
+          "valueAggregation": "Sum",
+          "colorSettings": {
+            "mode": "background",
+            "type": "static",
+            "staticColor": "redDark"
+          }
+        },
+        "chartSettings": {
+          "xAxis": "LogSeverity",
+          "xSettings": {
+            "label": "Log Severity"
+          },
+          "yAxis": [
+            "Events"
+          ],
+          "ySettings": {
+            "label": "Events"
+          }
+        }
+      },
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "w": 12,
+        "h": 9,
+        "x": 12,
+        "y": 29
+      }
+    },
+    {
+      "type": 3,
+      "name": "logs query - 20",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Blocked URLs",
+        "query": "// BLOCKED URLS\nlet SelectedDeviceIPs = DeviceNetworkEvents\n| where TimeGenerated {TimeRange:query}\n| where DeviceName in ({Device})\n| where isnotempty(LocalIP)\n| distinct LocalIP;\nlet Base = CommonSecurityLog\n| where TimeGenerated {TimeRange:query}\n| where DeviceVendor contains \"Palo Alto\"\n| where SourceIP in (SelectedDeviceIPs)\n| extend \n    FirewallName=coalesce(DeviceName, Computer), \n    LogType=toupper(coalesce(DeviceEventCategory, Activity)), \n    Action=tolower(DeviceAction), \n    URL=tostring(RequestURL), \n    Rule=tostring(DeviceCustomString1), \n    Category=tostring(DeviceCustomString2), \n    Count=toint(coalesce(EventCount, 1));\nlet KPI = Base\n| summarize \n    TotalEvents=sum(Count), \n    BlockedEvents=sumif(Count,Action in (\"deny\",\"drop\",\"block-url\",\"reset-both\",\"reset-client\",\"reset-server\")), \n    URLBlocks=sumif(Count,Action==\"block-url\"), \n    AffectedDevices=dcountif(SourceIP,isnotempty(SourceIP)), \n    UniqueDestinations=dcountif(DestinationIP,isnotempty(DestinationIP)), \n    UniqueURLs=dcountif(URL,isnotempty(URL)), \n    ActiveFirewalls=dcount(FirewallName)\n| extend BlockRate=round(100.0*todouble(BlockedEvents)/iff(TotalEvents==0,1.0,todouble(TotalEvents)),2);\nKPI\n| project Metric=\"BLOCKED URLS\", Value=URLBlocks",
+        "size": 0,
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourceGroups/uttara-bank-sentinel/providers/Microsoft.OperationalInsights/workspaces/Uttara-Bank-Sentinel"
+        ],
+        "timeContextFromParameter": "TimeRange",
+        "visualization": "stat",
+        "tileSettings": {
+          "leftContent": {
+            "columnMatch": "Value",
+            "formatter": 1
+          }
+        },
+        "statSettings": {
+          "valueField": "Value",
+          "tagTextPosition": "bottom",
+          "valueAggregation": "Sum",
+          "colorSettings": {
+            "mode": "background",
+            "type": "static",
+            "staticColor": "orangeDark"
+          },
+          "valueFontStyle": "xxLarge",
+          "numberFormatSettings": {
+            "unit": 17,
+            "options": {
+              "style": "decimal",
+              "useGrouping": false
+            }
+          }
+        }
+      },
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "w": 6,
+        "h": 6,
+        "x": 12,
+        "y": 4
+      }
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "// Blocked Activity Trend\nlet TaggedDevices = DeviceInfo\n| summarize arg_max(TimeGenerated, *) by DeviceId\n| where DeviceManualTags contains \"swift\"\n| where DeviceName in ({Device})\n| project DeviceId;\nlet EndpointIPs = DeviceNetworkInfo\n| where TimeGenerated {TimeRange:query}\n| where DeviceId in (TaggedDevices)\n| mv-expand IP=IPAddresses\n| extend EndpointIP=tostring(IP.IPAddress)\n| where isnotempty(EndpointIP)\n| where EndpointIP !startswith \"127.\"\n| where EndpointIP !startswith \"169.254.\"\n| where EndpointIP !contains \":\"\n| summarize LastIPSeen=max(TimeGenerated) by DeviceId, DeviceName, EndpointIP;\nCommonSecurityLog\n| where TimeGenerated {TimeRange:query}\n| where DeviceVendor contains \"Palo Alto\"\n| where CollectorHostName =~ \"UBDC-CEF\"\n| where tolower(DeviceAction) in (\"deny\", \"drop\", \"block-url\", \"reset-both\", \"reset-client\", \"reset-server\")\n| join kind=inner EndpointIPs on $left.SourceIP == $right.EndpointIP\n| extend Action=tolower(DeviceAction)\n| extend Count=toint(coalesce(EventCount, 1))\n| summarize Events=sum(Count) by bin(TimeGenerated, 5m), Action\n| order by TimeGenerated asc",
+        "size": 1,
+        "title": "Blocked Activity Trend",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourceGroups/uttara-bank-sentinel/providers/Microsoft.OperationalInsights/workspaces/Uttara-Bank-Sentinel"
+        ],
+        "visualization": "timechart"
+      },
+      "customWidth": "29",
+      "name": "e1268164-4209-494c-95e3-4e8de34b223d",
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "x": 0,
+        "y": 47,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "// EVENTS BY POLICY - SWIFT DEVICES\nlet TaggedDevices = DeviceInfo\n| summarize arg_max(TimeGenerated, *) by DeviceId\n| where DeviceManualTags has \"swift\"\n| where DeviceName in ({Device})\n| project DeviceId;\nlet LatestNetworkInfo = DeviceNetworkInfo\n| where TimeGenerated {TimeRange:query}\n| where DeviceId in (TaggedDevices)\n| summarize arg_max(TimeGenerated, *) by DeviceId;\nlet SelectedDeviceIPs = LatestNetworkInfo\n| mv-expand IP=IPAddresses\n| extend LocalIP=tostring(IP.IPAddress)\n| where isnotempty(LocalIP)\n| where LocalIP !startswith \"127.\"\n| where LocalIP !startswith \"169.254.\"\n| where LocalIP !contains \":\"\n| distinct LocalIP;\nCommonSecurityLog\n| where TimeGenerated {TimeRange:query}\n| where DeviceVendor contains \"Palo Alto\"\n| where SourceIP in (SelectedDeviceIPs)\n| extend Rule=tostring(DeviceCustomString1), Count=toint(coalesce(EventCount, 1))\n| where isnotempty(Rule)\n| summarize Events=sum(Count) by Rule\n| order by Events desc",
+        "size": 1,
+        "title": "Events by Policy",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourceGroups/uttara-bank-sentinel/providers/Microsoft.OperationalInsights/workspaces/Uttara-Bank-Sentinel"
+        ],
+        "visualization": "piechart",
+        "chartSettings": {
+          "legendSettings": {
+            "position": "right",
+            "sortOrder": 2
+          },
+          "showLegend": false,
+          "seriesLabelSettings": [
+            {
+              "seriesName": "T2U-SWIFT-WS-TO-UNTRUST-DENY",
+              "color": "blueDark"
+            },
+            {
+              "seriesName": "NOC-INT-By_AGNI-URLF-1",
+              "color": "orange"
+            },
+            {
+              "seriesName": "TRUST-to-SWIFT-NewServer",
+              "color": "green"
+            }
+          ]
+        },
+        "aggregation": 0
+      },
+      "customWidth": "27",
+      "name": "49aa2c2b-515c-4919-931f-fde8f9a4c1e2",
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "x": 0,
+        "y": 29,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "// DEVICE DETAILS BY EVENTS\nlet TaggedDevices = DeviceInfo\n| summarize arg_max(TimeGenerated, *) by DeviceId\n| where DeviceManualTags has \"swift\"\n| where DeviceName in ({Device})\n| project DeviceId;\nlet EndpointIPs = DeviceNetworkInfo\n| where TimeGenerated {TimeRange:query}\n| where DeviceId in (TaggedDevices)\n| mv-expand IP=IPAddresses\n| extend EndpointIP=tostring(IP.IPAddress)\n| where isnotempty(EndpointIP)\n| where EndpointIP !startswith \"127.\"\n| where EndpointIP !startswith \"169.254.\"\n| where EndpointIP !contains \":\"\n| summarize LastIPSeen=max(TimeGenerated) by DeviceId, DeviceName, EndpointIP;\nlet PaloAltoLogs = CommonSecurityLog\n| where TimeGenerated {TimeRange:query}\n| where DeviceVendor contains \"Palo Alto\"\n| where CollectorHostName =~ \"UBDC-CEF\"\n| extend Count=toint(coalesce(EventCount, 1))\n| summarize LogCount=sum(Count), LastSeen=max(TimeGenerated) by SourceIP;\nEndpointIPs\n| join kind=inner PaloAltoLogs on $left.EndpointIP == $right.SourceIP\n| extend LastSeen=format_datetime(LastSeen + 6h, \"dd-MM-yyyy hh:mm:ss tt\")\n| project DeviceName, DeviceIP=EndpointIP, LogCount, LastSeen\n| order by LogCount desc",
+        "size": 1,
+        "title": "Device Details by Events",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourceGroups/uttara-bank-sentinel/providers/Microsoft.OperationalInsights/workspaces/Uttara-Bank-Sentinel"
+        ],
+        "visualization": "table",
+        "gridSettings": {
+          "formatters": [
+            {
+              "columnMatch": "DeviceName",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "colors",
+                "thresholdsGrid": [
+                  {
+                    "operator": "Default",
+                    "representation": "lightBlue"
+                  }
+                ],
+                "customColumnWidthSetting": "230px"
+              }
+            },
+            {
+              "columnMatch": "LastSeen",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "colors",
+                "thresholdsGrid": [
+                  {
+                    "operator": "Default",
+                    "representation": "greenDarkDark",
+                    "sourceColumn": "LastSeen"
+                  }
+                ],
+                "showAsTag": false
+              }
+            },
+            {
+              "columnMatch": "LogCount",
+              "formatter": 4,
+              "formatOptions": {
+                "customColumnWidthSetting": "100px",
+                "palette": "greenRed"
+              }
+            },
+            {
+              "columnMatch": "DeviceIP",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "colors",
+                "thresholdsGrid": [
+                  {
+                    "operator": "Default",
+                    "representation": "orangeDark",
+                    "sourceColumn": "DeviceIP"
+                  }
+                ],
+                "showAsTag": true
+              }
+            }
+          ],
+          "filter": true
+        },
+        "showRefreshButton": true,
+        "showExportToExcel": true
+      },
+      "customWidth": "33",
+      "name": "64e6d3e2-788d-4366-8785-cbaaef7715f4",
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "x": 0,
+        "y": 38,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "// Bandwidth Usage by Device\nlet TaggedDevices = DeviceInfo\n| summarize arg_max(TimeGenerated, *) by DeviceId\n| where DeviceManualTags has \"swift\"\n| where DeviceName in ({Device})\n| project DeviceId;\nlet EndpointIPs = DeviceNetworkInfo\n| where TimeGenerated {TimeRange:query}\n| where DeviceId in (TaggedDevices)\n| mv-expand IP=IPAddresses\n| extend EndpointIP=tostring(IP.IPAddress)\n| where isnotempty(EndpointIP)\n| where EndpointIP !startswith \"127.\"\n| where EndpointIP !startswith \"169.254.\"\n| where EndpointIP !contains \":\"\n| summarize LastIPSeen=max(TimeGenerated) by DeviceId, DeviceName, EndpointIP;\nCommonSecurityLog\n| where TimeGenerated {TimeRange:query}\n| where DeviceVendor contains \"Palo Alto\"\n| where CollectorHostName =~ \"UBDC-CEF\"\n| join kind=inner EndpointIPs on $left.SourceIP == $right.EndpointIP\n| summarize \n ReceivedBytes=sum(tolong(ReceivedBytes)), \n SentBytes=sum(tolong(SentBytes)) \n by DeviceName=DeviceName1, DeviceIP=EndpointIP\n| extend \n ReceivedGB=round(todouble(ReceivedBytes) / 1024 / 1024 / 1024, 2),\n SentGB=round(todouble(SentBytes) / 1024 / 1024 / 1024, 2),\n TotalGB=round(todouble(ReceivedBytes + SentBytes) / 1024 / 1024 / 1024, 2)\n| project \n DeviceName, \n DeviceIP, \n UploadGB=ReceivedGB, \n DownloadGB=SentGB, \n TotalGB\n| order by TotalGB desc",
+        "size": 1,
+        "title": "Bandwidth Usage by Device",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourceGroups/uttara-bank-sentinel/providers/Microsoft.OperationalInsights/workspaces/Uttara-Bank-Sentinel"
+        ],
+        "visualization": "table",
+        "gridSettings": {
+          "formatters": [
+            {
+              "columnMatch": "DeviceName",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "colors",
+                "thresholdsGrid": [
+                  {
+                    "operator": "Default",
+                    "representation": "lightBlue",
+                    "sourceColumn": "DeviceName"
+                  }
+                ],
+                "showAsTag": false,
+                "customColumnWidthSetting": "230px"
+              }
+            },
+            {
+              "columnMatch": "DeviceIP",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "colors",
+                "thresholdsGrid": [
+                  {
+                    "operator": "Default",
+                    "representation": "orangeDark",
+                    "sourceColumn": "DeviceIP"
+                  }
+                ],
+                "showAsTag": true
+              }
+            },
+            {
+              "columnMatch": "UploadGB",
+              "formatter": 4,
+              "formatOptions": {
+                "palette": "coldHot",
+                "aggregation": "Sum",
+                "customColumnWidthSetting": "90px"
+              }
+            },
+            {
+              "columnMatch": "TotalGB",
+              "formatter": 4,
+              "formatOptions": {
+                "palette": "coldHot",
+                "customColumnWidthSetting": "90px"
+              }
+            },
+            {
+              "columnMatch": "DownloadGB",
+              "formatter": 4,
+              "formatOptions": {
+                "palette": "coldHot",
+                "aggregation": "Sum",
+                "customColumnWidthSetting": "90px"
+              }
+            }
+          ],
+          "filter": true
+        }
+      },
+      "customWidth": "40",
+      "name": "60518fe2-3ca4-4c6f-a666-7740e9f3e00e",
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "x": 12,
+        "y": 38,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "// PALO ALTO - TARGETED DESTINATION COUNTRY MAP - SWIFT DEVICES\nlet TaggedDevices = DeviceInfo\n| summarize arg_max(TimeGenerated, *) by DeviceId\n| where DeviceManualTags has \"swift\"\n| where DeviceName in ({Device})\n| project DeviceId;\nlet LatestNetworkInfo = DeviceNetworkInfo\n| where TimeGenerated {TimeRange:query}\n| where DeviceId in (TaggedDevices)\n| summarize arg_max(TimeGenerated, *) by DeviceId;\nlet SelectedDeviceIPs = LatestNetworkInfo\n| mv-expand IP=IPAddresses\n| extend LocalIP=tostring(IP.IPAddress)\n| where isnotempty(LocalIP)\n| where LocalIP !startswith \"127.\"\n| where LocalIP !startswith \"169.254.\"\n| where LocalIP !contains \":\"\n| distinct LocalIP;\nlet Base = CommonSecurityLog\n| where TimeGenerated {TimeRange:query}\n| where DeviceVendor contains \"Palo Alto\"\n| where CollectorHostName =~ \"UBDC-CEF\"\n| where SourceIP in (SelectedDeviceIPs)\n| where isnotempty(DestinationIP)\n| extend Action=case(\n    AdditionalExtensions contains \";block-url#012\", \"block-url\",\n    AdditionalExtensions contains \";deny#012\", \"deny\",\n    AdditionalExtensions contains \";drop#012\", \"drop\",\n    AdditionalExtensions contains \";reset-both#012\", \"reset-both\",\n    AdditionalExtensions contains \";reset-client#012\", \"reset-client\",\n    AdditionalExtensions contains \";reset-server#012\", \"reset-server\",\n    AdditionalExtensions contains \";allow#012\", \"allow\",\n    AdditionalExtensions contains \";alert#012\", \"alert\",\n    \"Other\"\n)\n| extend Country=tostring(geo_info_from_ip_address(DestinationIP).country)\n| where isnotempty(Country);\nlet CountryStats = Base\n| summarize\n    Events=sum(toint(coalesce(EventCount, 1))),\n    Allowed=sumif(toint(coalesce(EventCount, 1)), Action==\"allow\"),\n    Denied=sumif(toint(coalesce(EventCount, 1)), Action in (\"deny\",\"drop\",\"block-url\")),\n    UniqueDestinationIPs=dcount(DestinationIP)\n    by Country;\nlet TopDestinationIP = Base\n| summarize DestinationIPEvents=sum(toint(coalesce(EventCount, 1))) by Country, DestinationIP\n| summarize arg_max(DestinationIPEvents, DestinationIP) by Country;\nCountryStats\n| join kind=leftouter TopDestinationIP on Country\n| extend EventLevel=case(\n    Events >= 50000, \"Excessive\",\n    Events >= 10000, \"High\",\n    Events >= 5000, \"Medium\",\n    \"Low\"\n)\n| extend ColorValue=case(\n    Events >= 50000, 4,\n    Events >= 10000, 3,\n    Events >= 5000, 2,\n    1\n)\n| project\n    DestinationCountry=Country,\n    Events,\n    Allowed,\n    Denied,\n    UniqueDestinationIPs,\n    TopDestinationIP=DestinationIP,\n    TopDestinationIPEvents=DestinationIPEvents,\n    EventLevel,\n    ColorValue\n| order by Events desc",
+        "size": 1,
+        "title": "Top Destination Countries (By Events)",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourceGroups/uttara-bank-sentinel/providers/Microsoft.OperationalInsights/workspaces/Uttara-Bank-Sentinel"
+        ],
+        "visualization": "map",
+        "mapSettings": {
+          "locInfo": "CountryRegion",
+          "locInfoColumn": "DestinationCountry",
+          "latitude": "Latitude",
+          "longitude": "Longitude",
+          "sizeSettings": "Events",
+          "sizeAggregation": "Sum",
+          "legendAggregation": "Sum",
+          "itemColorSettings": null,
+          "legendMetric": "Events"
+        },
+        "showRefreshButton": true
+      },
+      "customWidth": "27",
+      "name": "2a1f7af0-8463-494a-8a6d-1db11a3787b4",
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "x": 0,
+        "y": 20,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "// TRAFFIC ACTION TREND - SWIFT DEVICES\nlet TaggedDevices = DeviceInfo\n| summarize arg_max(TimeGenerated, *) by DeviceId\n| where DeviceManualTags has \"swift\"\n| where DeviceName in ({Device})\n| project DeviceId;\nlet LatestNetworkInfo = DeviceNetworkInfo\n| where TimeGenerated {TimeRange:query}\n| where DeviceId in (TaggedDevices)\n| summarize arg_max(TimeGenerated, *) by DeviceId;\nlet SelectedDeviceIPs = LatestNetworkInfo\n| mv-expand IP=IPAddresses\n| extend LocalIP=tostring(IP.IPAddress)\n| where isnotempty(LocalIP)\n| where LocalIP !startswith \"127.\"\n| where LocalIP !startswith \"169.254.\"\n| where LocalIP !contains \":\"\n| distinct LocalIP;\nCommonSecurityLog\n| where TimeGenerated {TimeRange:query}\n| where DeviceVendor contains \"Palo Alto\"\n| where SourceIP in (SelectedDeviceIPs)\n| extend Action=case(\n    AdditionalExtensions contains \";block-url#012\", \"block-url\",\n    AdditionalExtensions contains \";deny#012\", \"deny\",\n    AdditionalExtensions contains \";drop#012\", \"drop\",\n    AdditionalExtensions contains \";reset-both#012\", \"reset-both\",\n    AdditionalExtensions contains \";reset-client#012\", \"reset-client\",\n    AdditionalExtensions contains \";reset-server#012\", \"reset-server\",\n    AdditionalExtensions contains \";allow#012\", \"allow\",\n    AdditionalExtensions contains \";alert#012\", \"alert\",\n    \"Other\"\n)\n| extend Count=toint(coalesce(EventCount, 1))\n| summarize Events=sum(Count) by bin(TimeGenerated, 1h), Action\n| order by TimeGenerated asc",
+        "size": 1,
+        "title": "Device Activity Timeline",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourceGroups/uttara-bank-sentinel/providers/Microsoft.OperationalInsights/workspaces/Uttara-Bank-Sentinel"
+        ],
+        "visualization": "timechart",
+        "chartSettings": {
+          "seriesLabelSettings": [
+            {
+              "seriesName": "deny",
+              "color": "redBright"
+            },
+            {
+              "seriesName": "allow",
+              "color": "green"
+            },
+            {
+              "seriesName": "reset-both",
+              "color": "amethyst"
+            },
+            {
+              "seriesName": "alert",
+              "color": "blueDark"
+            }
+          ]
+        }
+      },
+      "customWidth": "30",
+      "name": "8d0998c7-bcf7-49c7-acbc-a0976d43b354",
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "x": 12,
+        "y": 10,
+        "w": 12,
+        "h": 10
+      }
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "// PALO ALTO - TARGETED DESTINATION COUNTRY MAP - SWIFT DEVICES\nlet TaggedDevices = DeviceInfo\n| summarize arg_max(TimeGenerated, *) by DeviceId\n| where DeviceManualTags has \"swift\"\n| where DeviceName in ({Device})\n| project DeviceId;\nlet LatestNetworkInfo = DeviceNetworkInfo\n| where TimeGenerated {TimeRange:query}\n| where DeviceId in (TaggedDevices)\n| summarize arg_max(TimeGenerated, *) by DeviceId;\nlet SelectedDeviceIPs = LatestNetworkInfo\n| mv-expand IP=IPAddresses\n| extend LocalIP=tostring(IP.IPAddress)\n| where isnotempty(LocalIP)\n| where LocalIP !startswith \"127.\"\n| where LocalIP !startswith \"169.254.\"\n| where LocalIP !contains \":\"\n| distinct LocalIP;\nlet Base = CommonSecurityLog\n| where TimeGenerated {TimeRange:query}\n| where DeviceVendor contains \"Palo Alto\"\n| where CollectorHostName =~ \"UBDC-CEF\"\n| where SourceIP in (SelectedDeviceIPs)\n| where isnotempty(DestinationIP)\n| extend Action=case(\n    AdditionalExtensions contains \";block-url#012\", \"block-url\",\n    AdditionalExtensions contains \";deny#012\", \"deny\",\n    AdditionalExtensions contains \";drop#012\", \"drop\",\n    AdditionalExtensions contains \";reset-both#012\", \"reset-both\",\n    AdditionalExtensions contains \";reset-client#012\", \"reset-client\",\n    AdditionalExtensions contains \";reset-server#012\", \"reset-server\",\n    AdditionalExtensions contains \";allow#012\", \"allow\",\n    AdditionalExtensions contains \";alert#012\", \"alert\",\n    \"Other\"\n)\n| extend Country=tostring(geo_info_from_ip_address(DestinationIP).country)\n| where isnotempty(Country);\nlet CountryStats = Base\n| summarize\n    Events=sum(toint(coalesce(EventCount, 1))),\n    Allowed=sumif(toint(coalesce(EventCount, 1)), Action==\"allow\"),\n    Denied=sumif(toint(coalesce(EventCount, 1)), Action in (\"deny\",\"drop\",\"block-url\")),\n    UniqueDestinationIPs=dcount(DestinationIP)\n    by Country;\nlet TopDestinationIP = Base\n| summarize DestinationIPEvents=sum(toint(coalesce(EventCount, 1))) by Country, DestinationIP\n| summarize arg_max(DestinationIPEvents, DestinationIP) by Country;\nCountryStats\n| join kind=leftouter TopDestinationIP on Country\n| extend EventLevel=case(\n    Events >= 50000, \"Excessive\",\n    Events >= 10000, \"High\",\n    Events >= 5000, \"Medium\",\n    \"Low\"\n)\n| extend ColorValue=case(\n    Events >= 50000, 4,\n    Events >= 10000, 3,\n    Events >= 5000, 2,\n    1\n)\n| project\n    DestinationCountry=Country,\n    Events,\n    Allowed,\n    Denied,\n    UniqueDestinationIPs,\n    TopDestinationIP=DestinationIP,\n    TopDestinationIPEvents=DestinationIPEvents,\n    EventLevel,\n    ColorValue\n| order by Events desc",
+        "size": 1,
+        "title": "Top Destination Countries (Denied Traffic)",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourceGroups/uttara-bank-sentinel/providers/Microsoft.OperationalInsights/workspaces/Uttara-Bank-Sentinel"
+        ],
+        "visualization": "map",
+        "mapSettings": {
+          "locInfo": "CountryRegion",
+          "locInfoColumn": "DestinationCountry",
+          "legendMetric": "Denied",
+          "sizeSettings": "Denied",
+          "sizeAggregation": "Sum",
+          "itemColorSettings": {
+            "type": "heatmap",
+            "nodeColorField": "Denied",
+            "colorAggregation": "Sum",
+            "heatmapPalette": "coldHot"
+          }
+        }
+      },
+      "customWidth": "26",
+      "name": "cea84e06-2207-4fe4-9482-d69bde2ccacd",
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "x": 12,
+        "y": 20,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": 3,
+      "name": "logs query - 25",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Log Collector Health (UBDC-CEF Server)",
+        "query": "// Log Collector Health (UBDC-CEF Server)\nCommonSecurityLog\n//| where TimeGenerated {TimeRange:query}\n//| where CollectorHostName =~ \"UBDC-CEF\"\n| summarize LogCount=count() by bin(TimeGenerated, 5m)\n| order by TimeGenerated asc\n",
+        "size": 0,
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourceGroups/uttara-bank-sentinel/providers/Microsoft.OperationalInsights/workspaces/Uttara-Bank-Sentinel"
+        ],
+        "visualization": "timechart",
+        "chartSettings": {
+          "xAxis": "TimeGenerated",
+          "yAxis": [
+            "LogCount"
+          ],
+          "xSettings": {
+            "dateFormatSettings": {
+              "showUtcTime": false
+            },
+            "scale": "time",
+            "label": "Time"
+          },
+          "ySettings": {
+            "label": "Log Count"
+          },
+          "legendSettings": {
+            "position": "bottom"
+          },
+          "seriesLabelSettings": [
+            {
+              "seriesName": "LogCount",
+              "color": "red"
+            }
+          ]
+        },
+        "showRefreshButton": true,
+        "timeContext": {
+          "durationMs": 86400000
+        },
+        "color": "red",
+        "titleOptions": {
+          "icon": "1"
+        }
+      },
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "w": 24,
+        "h": 9,
+        "x": 0,
+        "y": 56
+      }
+    },
+    {
+      "type": 3,
+      "name": "logs query - 22",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Traffic Action Distribution",
+        "query": "let TaggedDevices = DeviceInfo\n| summarize arg_max(TimeGenerated, *) by DeviceId\n| where DeviceManualTags has \"swift\"\n| where DeviceName in ({Device})\n| project DeviceId;\nlet LatestNetworkInfo = DeviceNetworkInfo\n| where TimeGenerated {TimeRange:query}\n| where DeviceId in (TaggedDevices)\n| summarize arg_max(TimeGenerated, *) by DeviceId;\nlet SelectedDeviceIPs = LatestNetworkInfo\n| mv-expand IP=IPAddresses\n| extend LocalIP=tostring(IP.IPAddress)\n| where isnotempty(LocalIP)\n| where LocalIP !startswith \"127.\"\n| where LocalIP !startswith \"169.254.\"\n| where LocalIP !contains \":\"\n| distinct LocalIP;\nCommonSecurityLog\n| where TimeGenerated {TimeRange:query}\n| where DeviceVendor contains \"Palo Alto\"\n| where SourceIP in (SelectedDeviceIPs)\n| extend RawAction=case(\n    AdditionalExtensions contains \";block-url#012\", \"block-url\",\n    AdditionalExtensions contains \";deny#012\", \"deny\",\n    AdditionalExtensions contains \";drop#012\", \"drop\",\n    AdditionalExtensions contains \";reset-both#012\", \"reset-both\",\n    AdditionalExtensions contains \";reset-client#012\", \"reset-client\",\n    AdditionalExtensions contains \";reset-server#012\", \"reset-server\",\n    AdditionalExtensions contains \";allow#012\", \"allow\",\n    \"Other\"\n)\n| summarize Events=sum(toint(coalesce(EventCount, 1))) by RawAction\n| order by Events desc",
+        "size": 0,
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourceGroups/uttara-bank-sentinel/providers/Microsoft.OperationalInsights/workspaces/Uttara-Bank-Sentinel"
+        ],
+        "timeContextFromParameter": "TimeRange",
+        "visualization": "piechart",
+        "chartSettings": {
+          "legendSettings": {
+            "position": "bottom"
+          },
+          "seriesLabelSettings": [
+            {
+              "seriesName": "deny",
+              "color": "redBright"
+            },
+            {
+              "seriesName": "allow",
+              "color": "green"
+            },
+            {
+              "seriesName": "reset-both",
+              "color": "magenta"
+            }
+          ]
+        }
+      },
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "w": 12,
+        "h": 10,
+        "x": 0,
+        "y": 10
+      }
+    },
+    {
+      "type": 3,
+      "name": "logs query - 23",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Live Blocked URLs",
+        "query": "// LIVE BLOCKED URLS - SWIFT DEVICES\nlet TaggedDevices = DeviceInfo\n| summarize arg_max(TimeGenerated, *) by DeviceId\n| where DeviceManualTags contains \"swift\"\n| where DeviceName in ({Device})\n| project DeviceId;\nlet EndpointIPs = DeviceNetworkInfo\n| where TimeGenerated {TimeRange:query}\n| where DeviceId in (TaggedDevices)\n| mv-expand IP=IPAddresses\n| extend EndpointIP=tostring(IP.IPAddress)\n| where isnotempty(EndpointIP)\n| where EndpointIP !startswith \"127.\"\n| where EndpointIP !startswith \"169.254.\"\n| where EndpointIP !contains \":\"\n| summarize LastIPSeen=max(TimeGenerated) by DeviceId, DeviceName, EndpointIP;\nCommonSecurityLog\n| where TimeGenerated {TimeRange:query}\n| where DeviceVendor contains \"Palo Alto\"\n| where CollectorHostName =~ \"UBDC-CEF\"\n| where toupper(DeviceEventClassID) == \"THREAT\"\n| where tolower(Activity) == \"url\"\n| where tolower(DeviceAction) == \"block-url\"\n| join kind=inner EndpointIPs on $left.SourceIP == $right.EndpointIP\n| extend OccurredTime=TimeGenerated + 6h\n| project\n    DeviceName=DeviceName1,\n    DeviceIP=EndpointIP,\n    URL=trim(@\"\"\"\", tostring(RequestURL)),\n    Action=DeviceAction,\n    OccurredTime=format_datetime(OccurredTime, \"dd-MM-yyyy hh:mm:ss tt\")\n| order by OccurredTime desc",
+        "size": 0,
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourceGroups/uttara-bank-sentinel/providers/Microsoft.OperationalInsights/workspaces/Uttara-Bank-Sentinel"
+        ],
+        "timeContextFromParameter": "TimeRange",
+        "visualization": "table"
+      },
+      "styleSettings": {
+        "showBorder": true,
+        "borderStyle": "light thick",
+        "w": 12,
+        "h": 9,
+        "x": 12,
+        "y": 47
+      }
+    }
+  ],
+  "defaultResourceIds": [
+    "Azure Monitor"
+  ],
+  "fromTemplateId": "sentinel-PaloAlto-horizontal-designer-layout-swift",
+  "fallbackResourceIds": [
+    "/subscriptions/540f5ae6-01bd-4f14-8e4c-478d1dd9e8dd/resourcegroups/uttara-bank-sentinel/providers/microsoft.operationalinsights/workspaces/uttara-bank-sentinel"
+  ],
+  "layout": {
+    "type": "grid"
+  },
+  "$schema": "https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json"
+}
