@@ -1,4 +1,4 @@
-# 05-Juniper SRX Core Firewall Monitoring Dashboard
+# Juniper SRX Core Firewall Monitoring Dashboard
 
 View [Dashboard code here](./Juniper%20SRX%20Core%20Firewall%20Monitoring%20Dashboard.json)
 

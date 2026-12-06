@@ -1,4 +1,4 @@
-# 07-File Integrity Monitoring Dashboard
+# File Integrity Monitoring Dashboard
 
 View [Dashboard code here](./File%20Integrity%20Monitoring%20Dashboard.json)
 

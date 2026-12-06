@@ -1,4 +1,4 @@
-# 04-F5 WAF Security Dashboard
+# F5 WAF Security Dashboard
 
 View [Dashboard code here](./F5%20WAF%20Security%20Dashboard.json)
 

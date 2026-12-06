@@ -1,4 +1,4 @@
-# 06-Juniper SRX Core Router Dashboard
+# Juniper SRX Core Router Dashboard
 
 View [Dashboard code here](./Juniper%20SRX%20Core%20Router%20Dashboard.json)
 
